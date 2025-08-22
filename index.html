@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>สร้างรายงานความก้าวหน้า</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Include jsPDF and html2canvas for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #F1F5F9;
+        }
+        .report-view {
+            display: none;
+            padding: 2rem;
+            background-color: white;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            margin-top: 2rem;
+        }
+        .report-section {
+            border-bottom: 2px solid #E2E8F0;
+            padding-bottom: 1rem;
+            margin-bottom: 1rem;
+        }
+        .report-view table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+        .report-view th, .report-view td {
+            border: 1px solid #CBD5E0;
+            padding: 0.25rem 0.5rem; /* Reduced padding */
+            text-align: center;
+        }
+        .report-view th {
+            background-color: #E2E8F0;
+            font-size: 0.75rem; /* text-xs */
+        }
+        .report-view td {
+            font-size: 0.75rem; /* text-xs */
+        }
+        .report-view .text-left {
+            text-align: left;
+        }
+        @media print {
+            body {
+                background-color: white;
+                margin: 0;
+            }
+            .no-print {
+                display: none;
+            }
+            .report-view {
+                display: block;
+                box-shadow: none;
+                margin-top: 0;
+                padding: 0;
+                /* Force report to one page for print */
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+            }
+            .report-view .no-border {
+                border: none !important;
+            }
+        }
+        .table-container {
+            overflow-x: auto;
+            border: 1px solid #E2E8F0;
+            border-radius: 0.5rem;
+        }
+        .table-container table {
+            min-width: 100%;
+        }
+        /* Custom styles for the report header to match the provided image */
+        .report-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .report-logo {
+            height: 30px; /* Reduced logo size */
+            width: auto;
+        }
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0.5rem;
+            font-size: 0.875rem; /* text-sm */
+        }
+        .checkbox-label input[type="checkbox"] {
+            margin-right: 0.5rem;
+        }
+        .report-title-container {
+            flex-grow: 1;
+            text-align: center;
+        }
+        .signature-section {
+            display: flex;
+            justify-content: space-around;
+            text-align: center;
+            margin-top: 2rem;
+            font-size: 0.75rem; /* text-xs */
+        }
+        .signature-box {
+            display: inline-block;
+            border-top: 1px dashed #A0AEC0;
+            padding-top: 0.5rem;
+            padding-left: 2rem;
+            padding-right: 2rem;
+        }
+        .small-text {
+            font-size: 0.7rem; /* Smaller font size for report text */
+        }
+        .text-xxs {
+            font-size: 0.625rem; /* Even smaller font size for table cells */
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+    <div class="container mx-auto p-4 md:p-8 max-w-7xl">
+        <header class="no-print text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800">สร้างเอกสารรายงานความก้าวหน้า</h1>
+            <p class="text-lg text-gray-600 mt-2">กรอกข้อมูลเพื่อสร้างรายงานประจำวัน</p>
+        </header>
+        
+        <main class="no-print bg-white rounded-2xl shadow-lg p-6 md:p-8 mb-8">
+            <form id="report-form" class="space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="project-owner" class="block text-sm font-medium text-gray-600 mb-1">เจ้าของโครงการ</label>
+                        <input type="text" id="project-owner" value="การนิคมอุตสาหกรรมแห่งประเทศไทย" class="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label for="contractor" class="block text-sm font-medium text-gray-600 mb-1">ผู้รับจ้าง</label>
+                        <input type="text" id="contractor" value="บริษัท พราว เอ็นจิเนียริ่ง จำกัด" class="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label for="project-location" class="block text-sm font-medium text-gray-600 mb-1">ที่ตั้งโครงการ</label>
+                        <input type="text" id="project-location" value="การนิคมอุตสาหกรรมแก่งคอย อ.แก่งคอย จ.สระบุรี" class="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label for="supervisor-name" class="block text-sm font-medium text-gray-600 mb-1">ผู้ควบคุมงาน</label>
+                        <input type="text" id="supervisor-name" value="นายเก่ง อันทะชัย" class="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label for="document-number" class="block text-sm font-medium text-gray-600 mb-1">เลขที่เอกสาร</label>
+                        <input type="text" id="document-number" placeholder="..." class="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="report-date" class="block text-sm font-medium text-gray-600 mb-1">วันที่</label>
+                        <input type="date" id="report-date" class="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label for="work-hours" class="block text-sm font-medium text-gray-600 mb-1">เวลาปฏิบัติงาน</label>
+                        <input type="text" id="work-hours" value="08.00-17.00 น." class="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-lg font-semibold mb-2">ระบบงาน</h3>
+                    <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
+                        <label class="checkbox-label">
+                            <input type="checkbox" name="work-system" value="งานโครงสร้าง" class="rounded text-blue-600 focus:ring-blue-500"> งานโครงสร้าง
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" name="work-system" value="งานระบบผลิตน้ำประปา" class="rounded text-blue-600 focus:ring-blue-500"> งานระบบผลิตน้ำประปา
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" name="work-system" value="งานดิน" class="rounded text-blue-600 focus:ring-blue-500"> งานดิน
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" name="work-system" value="งานระบบไฟฟ้า" class="rounded text-blue-600 focus:ring-blue-500"> งานระบบไฟฟ้า
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" name="work-system" value="งานระบบเครื่องกล" class="rounded text-blue-600 focus:ring-blue-500"> งานระบบเครื่องกล
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" name="work-system" value="งานสำรวจ" class="rounded text-blue-600 focus:ring-blue-500"> งานสำรวจ
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="work-details" class="block text-sm font-medium text-gray-600 mb-1">รายละเอียดของงาน</label>
+                    <textarea id="work-details" rows="4" class="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500"></textarea>
+                </div>
+
+                <!-- Personnel Table -->
+                <div class="space-y-4 pt-4 border-t border-gray-200">
+                    <h3 class="text-xl font-semibold flex justify-between items-center">
+                        บุคลากรประจำหน่วยงาน
+                        <button type="button" onclick="addTableRow('personnel-table')" class="text-blue-600 hover:text-blue-800 text-sm font-medium flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd" />
+                            </svg>
+                            เพิ่มแถว
+                        </button>
+                    </h3>
+                    <div class="table-container">
+                        <table class="bg-white rounded-lg shadow-sm">
+                            <thead>
+                                <tr class="bg-gray-100">
+                                    <th class="py-2 px-4 text-left text-sm font-medium text-gray-600">ตำแหน่ง</th>
+                                    <th class="py-2 px-4 text-left text-sm font-medium text-gray-600 w-24">คน/วัน</th>
+                                    <th class="py-2 px-4 w-12"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="personnel-table" class="divide-y divide-gray-200">
+                                <tr class="personnel-row">
+                                    <td class="py-2 px-4">
+                                        <input type="text" placeholder="เช่น วิศวกร, ช่าง" class="w-full bg-gray-50 border border-gray-300 rounded-md p-2 text-sm focus:ring-blue-500 focus:border-blue-500">
+                                    </td>
+                                    <td class="py-2 px-4">
+                                        <input type="number" value="0" min="0" class="w-24 bg-gray-50 border border-gray-300 rounded-md p-2 text-sm text-center focus:ring-blue-500 focus:border-blue-500">
+                                    </td>
+                                    <td class="py-2 px-4 text-center">
+                                        <button type="button" onclick="deleteTableRow(this)" class="text-red-500 hover:text-red-700 p-1">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                                <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm6 0a1 1 0 11-2 0v6a1 1 0 112 0V8z" clip-rule="evenodd" />
+                                            </svg>
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Equipment Table -->
+                <div class="space-y-4 pt-4 border-t border-gray-200">
+                    <h3 class="text-xl font-semibold flex justify-between items-center">
+                        อุปกรณ์เครื่องจักรประจำหน่วยงาน
+                        <button type="button" onclick="addTableRow('equipment-table')" class="text-blue-600 hover:text-blue-800 text-sm font-medium flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd" />
+                            </svg>
+                            เพิ่มแถว
+                        </button>
+                    </h3>
+                    <div class="table-container">
+                        <table class="bg-white rounded-lg shadow-sm">
+                            <thead>
+                                <tr class="bg-gray-100">
+                                    <th class="py-2 px-4 text-left text-sm font-medium text-gray-600">อุปกรณ์เครื่องจักร</th>
+                                    <th class="py-2 px-4 text-left text-sm font-medium text-gray-600 w-24">ตัว/วัน</th>
+                                    <th class="py-2 px-4 w-12"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="equipment-table" class="divide-y divide-gray-200">
+                                <tr class="equipment-row">
+                                    <td class="py-2 px-4">
+                                        <input type="text" placeholder="เช่น รถแบคโฮ, เครื่องปั่นไฟ" class="w-full bg-gray-50 border border-gray-300 rounded-md p-2 text-sm focus:ring-blue-500 focus:border-blue-500">
+                                    </td>
+                                    <td class="py-2 px-4">
+                                        <input type="number" value="0" min="0" class="w-24 bg-gray-50 border border-gray-300 rounded-md p-2 text-sm text-center focus:ring-blue-500 focus:border-blue-500">
+                                    </td>
+                                    <td class="py-2 px-4 text-center">
+                                        <button type="button" onclick="deleteTableRow(this)" class="text-red-500 hover:text-red-700 p-1">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                                <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm6 0a1 1 0 11-2 0v6a1 1 0 112 0V8z" clip-rule="evenodd" />
+                                            </svg>
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="notes" class="block text-sm font-medium text-gray-600 mb-1">บันทึกเพิ่มเติม/ปัญหาอุปสรรคและการแก้ไข</label>
+                    <textarea id="notes" rows="4" class="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500"></textarea>
+                </div>
+
+                <div>
+                    <label for="weather" class="block text-sm font-medium text-gray-600 mb-1">สภาพอากาศ</label>
+                    <select id="weather" class="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="แจ่มใส">แจ่มใส</option>
+                        <option value="เมฆมาก">เมฆมาก</option>
+                        <option value="ฝนตก">ฝนตก</option>
+                        <option value="ฝนตกหนัก">ฝนตกหนัก</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label for="advisor-notes" class="block text-sm font-medium text-gray-600 mb-1">บันทึกของที่ปรึกษา</label>
+                    <textarea id="advisor-notes" rows="4" class="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 focus:ring-blue-500 focus:border-blue-500"></textarea>
+                </div>
+
+                <div class="flex flex-wrap space-x-2 md:space-x-4">
+                    <button type="submit" class="flex-1 w-full md:w-auto bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-8 rounded-full shadow-lg transition-transform duration-200 transform hover:scale-105">
+                        สร้างรายงาน
+                    </button>
+                    <button type="button" id="download-sheet-btn" class="flex-1 w-full md:w-auto bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-8 rounded-full shadow-lg transition-transform duration-200 transform hover:scale-105">
+                        ดาวน์โหลดเป็นชีท
+                    </button>
+                </div>
+            </form>
+        </main>
+
+        <div id="report-output" class="report-view">
+            <!-- Report Header with Logos -->
+            <div class="report-header">
+                <!-- I-EA-T Logo in SVG -->
+                <svg class="report-logo" viewBox="0 0 100 50">
+                    <rect width="100" height="50" fill="white" />
+                    <text x="50" y="28" font-family="Arial, sans-serif" font-size="12" fill="black" text-anchor="middle" dominant-baseline="middle">I-EA-T</text>
+                </svg>
+                <div class="report-title-container">
+                    <h2 class="text-lg font-bold">รายงานความก้าวหน้า</h2>
+                    <h3 class="text-sm">(Daily Construction Report)</h3>
+                    <h4 class="text-sm font-semibold">โครงการ <span id="output-project-location-header"></span></h4>
+                </div>
+                <!-- PROUD Engineering Logo in SVG -->
+                <svg class="report-logo" viewBox="0 0 100 50">
+                    <rect width="100" height="50" fill="white" />
+                    <text x="50" y="20" font-family="Arial, sans-serif" font-size="10" fill="black" text-anchor="middle">PROUD</text>
+                    <text x="50" y="35" font-family="Arial, sans-serif" font-size="10" fill="black" text-anchor="middle">ENGINEERING</text>
+                </svg>
+            </div>
+            
+            <table class="w-full mb-2 text-xxs">
+                <tbody>
+                    <tr>
+                        <td class="text-left no-border"><strong>เจ้าของโครงการ:</strong> <span id="output-project-owner"></span></td>
+                        <td class="text-right no-border"><strong>เลขที่เอกสาร:</strong> <span id="output-document-number"></span></td>
+                    </tr>
+                    <tr>
+                        <td class="text-left no-border"><strong>ที่ตั้งโครงการ:</strong> <span id="output-project-location"></span></td>
+                        <td class="text-right no-border"><strong>ผู้ควบคุมงาน:</strong> <span id="output-supervisor"></span></td>
+                    </tr>
+                    <tr>
+                        <td class="text-left no-border"><strong>ผู้รับจ้าง:</strong> <span id="output-contractor"></span></td>
+                        <td class="text-right no-border">
+                            <strong>วันที่:</strong> <span id="output-date"></span><br>
+                            <strong>เวลา:</strong> <span id="output-hours"></span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            
+            <!-- Work System Checkboxes in the report -->
+            <div class="grid grid-cols-2 text-xxs mb-2">
+                <div class="p-1">
+                    <input type="checkbox" id="output-work-system-โครงสร้าง" disabled class="mr-2">
+                    <label for="output-work-system-โครงสร้าง">งานโครงสร้าง</label>
+                </div>
+                <div class="p-1">
+                    <input type="checkbox" id="output-work-system-ไฟฟ้า" disabled class="mr-2">
+                    <label for="output-work-system-ไฟฟ้า">งานระบบไฟฟ้า</label>
+                </div>
+                <div class="p-1">
+                    <input type="checkbox" id="output-work-system-ประปา" disabled class="mr-2">
+                    <label for="output-work-system-ประปา">งานระบบผลิตน้ำประปา</label>
+                </div>
+                <div class="p-1">
+                    <input type="checkbox" id="output-work-system-เครื่องกล" disabled class="mr-2">
+                    <label for="output-work-system-เครื่องกล">งานระบบเครื่องกล</label>
+                </div>
+                <div class="p-1">
+                    <input type="checkbox" id="output-work-system-ดิน" disabled class="mr-2">
+                    <label for="output-work-system-ดิน">งานดิน</label>
+                </div>
+                <div class="p-1">
+                    <input type="checkbox" id="output-work-system-สำรวจ" disabled class="mr-2">
+                    <label for="output-work-system-สำรวจ">งานสำรวจ</label>
+                </div>
+            </div>
+            
+            <table class="w-full mb-2 text-xxs">
+                <thead>
+                    <tr>
+                        <th class="text-left" colspan="4">รายละเอียดของงาน</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="text-left" colspan="4"><p id="output-work-details" class="p-1"></p></td>
+                    </tr>
+                </tbody>
+            </table>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <table class="w-full text-xxs">
+                    <thead>
+                        <tr>
+                            <th class="text-left" colspan="2">บุคลากรประจำหน่วยงาน</th>
+                        </tr>
+                        <tr>
+                            <th class="text-left">ตำแหน่ง</th>
+                            <th>คน/วัน</th>
+                        </tr>
+                    </thead>
+                    <tbody id="output-personnel-table" class="divide-y divide-gray-200"></tbody>
+                </table>
+                <table class="w-full text-xxs">
+                    <thead>
+                        <tr>
+                            <th class="text-left" colspan="2">อุปกรณ์เครื่องจักรประจำหน่วยงาน</th>
+                        </tr>
+                        <tr>
+                            <th class="text-left">อุปกรณ์เครื่องจักร</th>
+                            <th>ตัว/วัน</th>
+                        </tr>
+                    </thead>
+                    <tbody id="output-equipment-table" class="divide-y divide-gray-200"></tbody>
+                </table>
+            </div>
+
+            <table class="w-full mb-2 text-xxs">
+                <thead>
+                    <tr>
+                        <th class="text-left w-3/4">บันทึกเพิ่มเติม/ปัญหาอุปสรรคและการแก้ไข</th>
+                        <th class="text-left w-1/4">สภาพอากาศ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="text-left align-top"><p id="output-notes" class="p-1"></p></td>
+                        <td class="text-left align-top"><p id="output-weather" class="p-1"></p></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <table class="w-full mb-2 text-xxs">
+                <thead>
+                    <tr>
+                        <th class="text-left" colspan="2">บันทึกของที่ปรึกษา</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="text-left" colspan="2"><p id="output-advisor-notes" class="p-1"></p></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="signature-section">
+                <div class="signature-box">
+                    <p>(<span id="output-supervisor-signature"></span>)</p>
+                    <p class="text-xxs">ผู้ควบคุมงาน</p>
+                </div>
+                <div class="signature-box">
+                    <p>(<span id="output-contractor-signature"></span>)</p>
+                    <p class="text-xxs">ผู้รับจ้าง</p>
+                </div>
+                <div class="signature-box">
+                    <p>( นายชัยฤกษ์ เมฆสุวรรณ )</p>
+                    <p class="text-xxs">ผู้จัดการโครงการ (ที่ปรึกษา)</p>
+                </div>
+            </div>
+
+            <button type="button" id="download-pdf-btn" class="no-print mt-8 w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-8 rounded-full shadow-lg transition-transform duration-200 transform hover:scale-105">
+                พิมพ์เอกสาร / ดาวน์โหลด PDF
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const reportForm = document.getElementById('report-form');
+        const reportOutput = document.getElementById('report-output');
+        const downloadSheetBtn = document.getElementById('download-sheet-btn');
+        const downloadPdfBtn = document.getElementById('download-pdf-btn');
+
+        function addTableRow(tableId) {
+            const tableBody = document.getElementById(tableId);
+            const newRow = document.createElement('tr');
+            newRow.classList.add(`${tableId.replace('-table', '')}-row`);
+            newRow.innerHTML = `
+                <td class="py-1 px-2">
+                    <input type="text" placeholder="เช่น วิศวกร, ช่าง" class="w-full bg-gray-50 border border-gray-300 rounded-md p-1 text-sm focus:ring-blue-500 focus:border-blue-500">
+                </td>
+                <td class="py-1 px-2">
+                    <input type="number" value="0" min="0" class="w-24 bg-gray-50 border border-gray-300 rounded-md p-1 text-sm text-center focus:ring-blue-500 focus:border-blue-500">
+                </td>
+                <td class="py-1 px-2 text-center">
+                    <button type="button" onclick="deleteTableRow(this)" class="text-red-500 hover:text-red-700 p-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm6 0a1 1 0 11-2 0v6a1 1 0 112 0V8z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                </td>
+            `;
+            tableBody.appendChild(newRow);
+        }
+
+        function deleteTableRow(button) {
+            const row = button.closest('tr');
+            row.remove();
+        }
+
+        function generateReport(e) {
+            e.preventDefault();
+
+            const date = document.getElementById('report-date').value;
+            const projectOwner = document.getElementById('project-owner').value;
+            const contractor = document.getElementById('contractor').value;
+            const projectLocation = document.getElementById('project-location').value;
+            const supervisor = document.getElementById('supervisor-name').value;
+            const documentNumber = document.getElementById('document-number').value;
+            const details = document.getElementById('work-details').value;
+            const hours = document.getElementById('work-hours').value;
+            const notes = document.getElementById('notes').value;
+            const weather = document.getElementById('weather').value;
+            const advisorNotes = document.getElementById('advisor-notes').value;
+
+            const workSystems = Array.from(document.querySelectorAll('input[name="work-system"]:checked')).map(cb => cb.value);
+            
+            const personnelData = [];
+            document.querySelectorAll('#personnel-table tr').forEach(row => {
+                const inputs = row.querySelectorAll('input');
+                const position = inputs[0].value;
+                const count = parseInt(inputs[1].value);
+                if (position && count > 0) {
+                    personnelData.push({ position, count });
+                }
+            });
+
+            const equipmentData = [];
+            document.querySelectorAll('#equipment-table tr').forEach(row => {
+                const inputs = row.querySelectorAll('input');
+                const type = inputs[0].value;
+                const count = parseInt(inputs[1].value);
+                if (type && count > 0) {
+                    equipmentData.push({ type, count });
+                }
+            });
+
+            const thaiDate = new Date(date).toLocaleDateString('th-TH', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            });
+
+            // Set output values
+            document.getElementById('output-project-owner').textContent = projectOwner;
+            document.getElementById('output-contractor').textContent = contractor;
+            document.getElementById('output-project-location').textContent = projectLocation;
+            document.getElementById('output-project-location-header').textContent = projectLocation;
+            document.getElementById('output-supervisor').textContent = supervisor;
+            document.getElementById('output-date').textContent = thaiDate;
+            document.getElementById('output-hours').textContent = hours;
+            document.getElementById('output-document-number').textContent = documentNumber;
+            document.getElementById('output-work-details').textContent = details;
+            document.getElementById('output-notes').textContent = notes;
+            document.getElementById('output-weather').textContent = weather;
+            document.getElementById('output-advisor-notes').textContent = advisorNotes;
+            document.getElementById('output-supervisor-signature').textContent = supervisor;
+            document.getElementById('output-contractor-signature').textContent = contractor;
+            
+            // Handle work system checkboxes
+            document.querySelectorAll('input[id^="output-work-system-"]').forEach(cb => cb.checked = false);
+            workSystems.forEach(system => {
+                const id = `output-work-system-${system.replace(/ /g, '-').replace('งาน', '')}`;
+                const checkbox = document.getElementById(id);
+                if(checkbox) {
+                    checkbox.checked = true;
+                }
+            });
+
+            const outputPersonnelTable = document.getElementById('output-personnel-table');
+            outputPersonnelTable.innerHTML = '';
+            personnelData.forEach(item => {
+                const row = document.createElement('tr');
+                row.innerHTML = `<td class="text-left text-xxs">${item.position}</td><td class="text-xxs">${item.count} คน</td>`;
+                outputPersonnelTable.appendChild(row);
+            });
+
+            const outputEquipmentTable = document.getElementById('output-equipment-table');
+            outputEquipmentTable.innerHTML = '';
+            equipmentData.forEach(item => {
+                const row = document.createElement('tr');
+                row.innerHTML = `<td class="text-left text-xxs">${item.type}</td><td class="text-xxs">${item.count} ตัว</td>`;
+                outputEquipmentTable.appendChild(row);
+            });
+
+            reportOutput.style.display = 'block';
+            reportOutput.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function downloadSheet() {
+            const date = document.getElementById('report-date').value;
+            const projectOwner = document.getElementById('project-owner').value;
+            const contractor = document.getElementById('contractor').value;
+            const projectLocation = document.getElementById('project-location').value;
+            const supervisor = document.getElementById('supervisor-name').value;
+            const documentNumber = document.getElementById('document-number').value;
+            const details = document.getElementById('work-details').value;
+            const hours = document.getElementById('work-hours').value;
+            const notes = document.getElementById('notes').value;
+            const weather = document.getElementById('weather').value;
+            const advisorNotes = document.getElementById('advisor-notes').value;
+
+            // Create CSV data
+            let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
+            
+            // Add main headers and data
+            csvContent += "เลขที่เอกสาร,วันที่,รายละเอียดของงาน,เวลาปฏิบัติงาน,ผู้ควบคุมงาน,สภาพอากาศ,บันทึกเพิ่มเติม,เจ้าของโครงการ,ผู้รับจ้าง,ที่ตั้งโครงการ,บันทึกของที่ปรึกษา\n";
+            csvContent += `${documentNumber},${date},"${details}",${hours},"${supervisor}","${weather}","${notes}","${projectOwner}","${contractor}","${projectLocation}","${advisorNotes}"\n\n`;
+
+            // Add personnel headers and data
+            csvContent += "บุคลากรประจำหน่วยงาน\n";
+            csvContent += "ตำแหน่ง,คน/วัน\n";
+            document.querySelectorAll('#personnel-table tr').forEach(row => {
+                const inputs = row.querySelectorAll('input');
+                const position = inputs[0].value;
+                const count = inputs[1].value;
+                if (position && count > 0) {
+                    csvContent += `"${position}",${count}\n`;
+                }
+            });
+
+            csvContent += "\n";
+
+            // Add equipment headers and data
+            csvContent += "อุปกรณ์เครื่องจักรประจำหน่วยงาน\n";
+            csvContent += "อุปกรณ์เครื่องจักร,ตัว/วัน\n";
+            document.querySelectorAll('#equipment-table tr').forEach(row => {
+                const inputs = row.querySelectorAll('input');
+                const type = inputs[0].value;
+                const count = inputs[1].value;
+                if (type && count > 0) {
+                    csvContent += `"${type}",${count}\n`;
+                }
+            });
+
+            // Create download link
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "รายงานความก้าวหน้า.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+        
+        async function downloadPdf() {
+            const { jsPDF } = window.jspdf;
+            const reportElement = document.getElementById('report-output');
+
+            const scale = 2;
+            const canvas = await html2canvas(reportElement, {
+                scale: scale,
+                useCORS: true,
+                windowWidth: reportElement.scrollWidth,
+                windowHeight: reportElement.scrollHeight,
+                scrollX: 0,
+                scrollY: 0
+            });
+
+            const imgData = canvas.toDataURL('image/png');
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const imgWidth = 210;
+            const imgHeight = canvas.height * imgWidth / canvas.width;
+
+            pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
+            pdf.save('รายงานความก้าวหน้า.pdf');
+        }
+
+        reportForm.addEventListener('submit', generateReport);
+        downloadSheetBtn.addEventListener('click', downloadSheet);
+        downloadPdfBtn.addEventListener('click', downloadPdf);
+    </script>
+</body>
+</html>
